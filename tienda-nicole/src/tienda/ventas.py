@@ -2,6 +2,19 @@ _ERROR_CANTIDAD_INVALIDA = "cantidad inválida"
 _ERROR_STOCK_INSUFICIENTE = "stock insuficiente"
 
 
+def _es_entero_estricto(valor: object) -> bool:
+    """Indica si el valor es exactamente un entero.
+
+    Args:
+        valor (object): Valor que se desea comprobar.
+
+    Returns:
+        bool: True si el valor es un entero y no un booleano.
+    """
+    # bool hereda de int; isinstance(True, int) lo aceptaría como 1.
+    return type(valor) is int
+
+
 def _validar_cantidad(cantidad: int) -> None:
     """Valida que la cantidad sea un entero mayor que cero.
 
@@ -15,8 +28,25 @@ def _validar_cantidad(cantidad: int) -> None:
         ValueError: Si la cantidad no es un entero mayor que cero,
             incluidos los valores booleanos.
     """
-    if type(cantidad) is not int or cantidad <= 0:
+    if not _es_entero_estricto(cantidad) or cantidad <= 0:
         raise ValueError(_ERROR_CANTIDAD_INVALIDA)
+
+
+def _validar_stock_suficiente(stock_actual: int, cantidad: int) -> None:
+    """Valida que el stock cubra la cantidad solicitada.
+
+    Args:
+        stock_actual (int): Unidades disponibles actualmente.
+        cantidad (int): Unidades que se quieren vender.
+
+    Returns:
+        None.
+
+    Raises:
+        ValueError: Si la cantidad supera el stock disponible.
+    """
+    if cantidad > stock_actual:
+        raise ValueError(_ERROR_STOCK_INSUFICIENTE)
 
 
 def registrar_venta(inventario: dict[str, int], producto: str, cantidad: int) -> int:
@@ -37,8 +67,7 @@ def registrar_venta(inventario: dict[str, int], producto: str, cantidad: int) ->
     _validar_cantidad(cantidad)
 
     stock_actual = inventario[producto]
-    if cantidad > stock_actual:
-        raise ValueError(_ERROR_STOCK_INSUFICIENTE)
+    _validar_stock_suficiente(stock_actual, cantidad)
 
     stock_restante = stock_actual - cantidad
     inventario[producto] = stock_restante
