@@ -83,7 +83,7 @@ Asistente usado: GitHub Copilot en VS Code, modo chat
 
 ## Errores que atraparon las pruebas
 
-La prueba de cantidad `True` falló con la primera versión porque en Python `True` se comporta como `1`; se corrigió la validación y después pasaron las 11 pruebas. Para no fiarme solo de eso, probé a mano dos casos del README (vender 4 de 10 y vender 12 de 10) y revisé que la validación ocurriera antes de modificar el inventario.
+La prueba de cantidad True falló con la primera versión porque en Python True se comporta como 1, se corrigió la validación y después pasaron las 11 pruebas. Para no fiarme solo de eso, probé a mano dos casos del README (vender 4 de 10 y vender 12 de 10) y revisé que la validación ocurriera antes de modificar el inventario.
 
 ## Reflexión final (5 a 8 líneas)
 
