@@ -1,8 +1,8 @@
 # Informe de revisión de código y seguridad
 
-Proyecto: Aplicación de la tienda de Nicole (inventario y ventas)  
-Estudiante: Luis Daniel Tovar Beltran  
-Fecha: 2026/11/14  
+Proyecto: Aplicación de la tienda de Nicole (inventario y ventas)
+Estudiante: Luis Daniel Tovar Beltran
+Fecha: 2026/11/14
 Commit revisado: `2dd25ff0cd26d285db4325b46bc2efaa421e9c97`
 
 ## 1. Herramientas y criterios
