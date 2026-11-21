@@ -38,7 +38,7 @@ def clientes_prueba() -> list[dict[str, str | bool | None]]:
             "frecuente": True,
         },
         {
-            "nombre": "Cliente Brisa 04",
+            "nombre": "",
             "telefono": "300 000 00 04",
             "frecuente": False,
         },
