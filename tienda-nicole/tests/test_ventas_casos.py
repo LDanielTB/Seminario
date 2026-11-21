@@ -47,3 +47,24 @@ def test_venta_primera_cantidad_mayor_al_stock_no_modifica_inventario(
 def test_venta_cantidad_texto_se_rechaza(cantidad):
     with pytest.raises(ValueError, match=r"^cantidad inválida$"):
         registrar_venta({"Cuaderno": 10}, "Cuaderno", cantidad)
+
+
+def test_venta_de_producto_con_stock_uno_deja_cero(inventario_tienda):
+    resultado = registrar_venta(inventario_tienda, "Pan de yuca", 1)
+
+    assert resultado == 0
+    assert inventario_tienda["Pan de yuca"] == 0
+
+
+def test_venta_de_producto_con_tilde_actualiza_stock(inventario_tienda):
+    resultado = registrar_venta(inventario_tienda, "Piña", 2)
+
+    assert resultado == 5
+    assert inventario_tienda["Piña"] == 5
+
+
+def test_venta_de_producto_sin_stock_se_rechaza(inventario_tienda):
+    with pytest.raises(ValueError, match=r"^stock insuficiente$"):
+        registrar_venta(inventario_tienda, "Fríjol", 1)
+
+    assert inventario_tienda["Fríjol"] == 0
