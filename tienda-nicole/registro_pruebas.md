@@ -93,8 +93,8 @@ La tabla completa tiene 8 combinaciones (2 × 2 × 2). Se simplificó a 4 reglas
 |---|---|---|---|
 | test_estado_stock_rechaza_entradas_invalidas: casos stock-texto, minimo-decimal, minimo-booleano y minimo-texto | Corregida | Pregunta 1: el esperado sí sale de la regla (stock y mínimo deben ser enteros), pero la tabla no tenía esas filas | Se conserva la prueba y se agregaron las cuatro filas a la tabla de estado_stock |
 | test_calcular_descuento_rechaza_subtotales_invalidos: caso subtotal-texto | Corregida | Igual que la anterior: el esperado sale de la regla (el subtotal debe ser entero), pero la tabla no tenía la fila | Se conserva la prueba y se agregó la fila a la tabla de calcular_descuento |
-| test_venta_sin_stock_se_rechaza_y_conserva_inventario | Descartada | Pregunta 3: redundante, porque repite el caso de stock 0 con cantidad 1 que ya cubre test_venta_de_producto_sin_stock_se_rechaza | Se conserva la prueba que usa el fixture |
-| test_cantidad_texto_se_rechaza | Descartada | Pregunta 3: redundante, porque duplica test_venta_cantidad_texto_se_rechaza | Se conserva la versión parametrizada |
+| test_venta_sin_stock_se_rechaza_y_conserva_inventario | Conservada | Pregunta 3: parcialmente redundante, porque repite el caso de stock 0 con cantidad 1 que ya cubre test_venta_de_producto_sin_stock_se_rechaza. Se conserva porque pasa, no afecta el resultado de la suite y prefiero no borrar pruebas sin una razón de cobertura | Se mantiene sin cambios; la redundancia queda anotada aquí |
+| test_cantidad_texto_se_rechaza | Conservada | Pregunta 3: parcialmente redundante, porque duplica test_venta_cantidad_texto_se_rechaza. Se conserva por la misma razón | Se mantiene sin cambios; la redundancia queda anotada aquí |
 | test_venta_de_producto_con_stock_uno_deja_cero | Conservada | Repite en lógica test_venta_de_una_unidad_con_stock_de_una_deja_cero, pero es la que comprueba el uso del fixture de datos | Se conservan las dos, cada una con un propósito distinto |
 
 **Valores de la columna Decisión:** Conservada, Corregida, Descartada .
@@ -103,7 +103,7 @@ La revisión no encontró esperados que salieran del código ni pruebas que pasa
 
 ## 3. Romper el código a propósito
 
-Bitácora: Después de cada cambio se ejecutó pytest -q y se deshizo con git restore; al final, git diff de src/ quedó vacío y las 50 pruebas pasaron. No hizo falta agregar casos.
+Hecho con GitHub Copilot (Fase 6); los comandos y resultados son los reales de esa sesión. Después de cada cambio se ejecutó pytest -q y se deshizo con git restore; al final, git diff de src/ quedó vacío y las 50 pruebas pasaron. No hizo falta agregar casos.
 
 | Cambio introducido | Archivo y línea | ¿Alguna prueba falló? | Qué hice |
 |---|---|---|---|
@@ -115,6 +115,6 @@ Bitácora: Después de cada cambio se ejecutó pytest -q y se deshizo con git re
 
 ## 4. Datos de prueba
 
-**Origen:** sintéticos generados con IA (GitHub Copilot, Fase 4), en el fixture de tests/conftest.py. Confirmo que no hay datos de personas reales.
+**Origen:** sintéticos generados con IA, en el fixture de tests/conftest.py. Confirmo que no hay datos de personas reales.
 
-**Casos difíciles incluidos:** 12 productos y 8 clientes ficticios con contexto local (Neiva, Huila). Incluyen nombres con tilde y ñ, un nombre con apóstrofo, un cliente con nombre vacío, un cliente sin teléfono, un producto con stock 0, un producto con stock 1 y un stock de 10.000: confirma en conftest.py. Los teléfonos usan un formato ficticio de 300 000 00 01 en adelante. Tres pruebas usan el fixture: venta de un producto con stock 1, venta de un producto con tilde y venta de un producto sin stock.
+**Casos difíciles incluidos:** 12 productos y 8 clientes ficticios con contexto local. Incluyen nombres con tilde y ñ, un nombre con apóstrofo, un cliente con nombre vacío, un cliente sin teléfono, un producto con stock 0, un producto con stock 1 y un stock de 10.000. Los teléfonos usan un formato ficticio de 300 000 00 01 en adelante. Tres pruebas usan el fixture, venta de un producto con stock 1, venta de un producto con tilde y venta de un producto sin stock.
