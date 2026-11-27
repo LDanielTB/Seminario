@@ -28,29 +28,20 @@ El nombre es único y obligatorio; el stock es obligatorio y no puede ser
 negativo. La base recién creada queda vacía. El alta de productos está fuera de
 las rutas de este contrato.
 
-### Tabla opcional: `quejas` (solo si se implementa HU-07)
-
-Esta tabla es una propuesta para una fase futura; no es necesaria para las
-ventas ni debe crearse hasta decidir implementar HU-07.
+### Tabla `quejas` (HU-07)
 
 ```sql
 CREATE TABLE IF NOT EXISTS quejas (
     id INTEGER PRIMARY KEY,
-    registrada_en TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    motivo TEXT NOT NULL CHECK (
-        motivo IN (
-            'stock insuficiente',
-            'cantidad inválida',
-            'producto no encontrado'
-        )
-    ),
-    detalle TEXT NOT NULL
+    fecha TEXT NOT NULL,
+    descripcion TEXT NOT NULL CHECK (length(trim(descripcion)) > 0)
 );
 ```
 
-La fecha permite agrupar por mes y el motivo permite comparar las categorías de
-error. No se guardan datos personales del cliente. El registro, consulta y
-retención de quejas quedan por definir si se aprueba esa fase.
+`fecha` se valida como fecha calendario ISO `AAAA-MM-DD`; `descripcion` se
+recorta en los extremos y no puede quedar vacía. El informe compara los conteos
+de dos meses completos, desde el primer día del mes hasta el primer día del
+siguiente mes (límite final exclusivo). No se guardan datos personales.
 
 ## 3. Rutas HTTP
 
@@ -59,12 +50,18 @@ retención de quejas quedan por definir si se aprueba esa fase.
 | `GET /` | Ningún dato del usuario. | HTML con producto, unidades disponibles y clasificación `agotado`, `por pedir` o `suficiente`, calculada con `estado_stock(stock, STOCK_MINIMO)`. Si no hay productos, informa que el inventario está vacío. Éxito: HTTP 200. |
 | `GET /venta` | Ningún dato del usuario. | HTML del formulario con el listado de productos. Éxito: HTTP 200. |
 | `POST /venta` | Campos `producto`, `cantidad` (texto) y `csrf_token`. | HTML con mensaje de éxito y stock restante (HTTP 200), o el motivo del rechazo. Token ausente/incorrecto, cantidad inválida o stock insuficiente: HTTP 400. Producto inexistente: HTTP 404. El stock no cambia ante rechazo. |
+| `GET /quejas` | Parámetros de consulta opcionales `mes_inicial` y `mes_final`, formato `AAAA-MM`. | HTML con formulario para registrar una queja y, si ambos meses son válidos, el informe comparativo. Éxito: HTTP 200. Parámetros inválidos o rango invertido: HTTP 400. |
+| `POST /quejas` | Campos `fecha`, `descripcion` y `csrf_token`. | Registra la queja y muestra confirmación (HTTP 200); token, fecha o descripción inválidos: HTTP 400. |
 
 El token CSRF se genera con `secrets`, se guarda en la sesión firmada por Flask y
 se compara con el valor del formulario antes de procesar la venta. El método
 `POST` recibe valores de formulario, no una cadena SQL. Las consultas deben
 parametrizar producto, stock y cualquier otro valor. Jinja2 escapa los valores
 insertados en las plantillas.
+
+El formulario de quejas usa el mismo token de sesión. El informe no mezcla los
+meses: cuenta la fecha de cada queja dentro de cada mes y compara las cantidades
+resultantes.
 
 ## 4. Conversión de cantidad enviada por formulario
 
@@ -308,6 +305,85 @@ entrada del formulario y todavía debe implementarse con pruebas primero.
   3. `producto=Desconocido`, `cantidad=1` →
      `producto no encontrado`, HTTP 404.
 
+### `registrar_queja_db`
+
+**Firma:**
+`registrar_queja_db(ruta_db: str | Path, fecha: str, descripcion: str) -> int`
+
+- **Recibe:** ruta SQLite, fecha ISO y descripción no vacía.
+- **Devuelve:** identificador entero de la queja insertada.
+- **Errores:** propaga `sqlite3.Error` si falla la escritura; la validación del
+  formato se realiza antes de llamar a esta función.
+- **Supuestos:** descripción ya recortada; el texto se inserta con parámetros.
+- **Casos límite:** una descripción formada solo por espacios se rechaza antes
+  de persistir; cada inserción genera un id; la fecha determina el mes del
+  informe.
+- **Ejemplos:**
+  1. `("2026-01-15", "Faltaban hojas")` → id nuevo y fila persistida.
+  2. `("2026-04-30", "Demora al registrar")` → id nuevo y fila de abril.
+  3. `("2026-02-01", "O'Río")` → descripción almacenada literalmente, sin
+     alterar la consulta SQL.
+
+### `contar_quejas_mes`
+
+**Firma:** `contar_quejas_mes(ruta_db: str | Path, mes: str) -> int`
+
+- **Recibe:** ruta SQLite y mes calendario en formato `AAAA-MM`.
+- **Devuelve:** número de quejas cuya fecha cae dentro de ese mes.
+- **Errores:** `ValueError` si el mes no existe o no tiene formato válido;
+  propaga `sqlite3.Error` si falla la consulta.
+- **Supuestos:** las fechas guardadas son fechas ISO válidas; el conteo usa
+  inicio del mes incluido y comienzo del mes siguiente excluido.
+- **Casos límite:** mes sin registros devuelve `0`; diciembre incluye sus días
+  hasta el 31 sin contar enero siguiente; el día final del mes se incluye.
+- **Ejemplos:**
+  1. Tres filas en enero de 2026 → `contar_quejas_mes(..., "2026-01")` devuelve
+     `3`.
+  2. Ninguna fila en abril → devuelve `0`.
+  3. Una fila el 30 de abril y otra el 1 de mayo → abril devuelve `1`.
+
+### `comparar_quejas`
+
+**Firma:**
+`comparar_quejas(mes_inicial: str, cantidad_inicial: int, mes_final: str, cantidad_final: int) -> str`
+
+- **Recibe:** etiquetas de los meses y sus conteos, con meses ordenados
+  cronológicamente y cantidades enteras no negativas.
+- **Devuelve:** mensaje exacto de meta cumplida si
+  `cantidad_final * 2 <= cantidad_inicial`; en otro caso, mensaje de meta no
+  cumplida.
+- **Errores:** `ValueError` si los conteos son negativos o no son enteros, o si
+  el mes final precede al inicial.
+- **Supuestos:** el mes inicial y el final son los dos periodos que se comparan;
+  no se agregan meses intermedios al cálculo.
+- **Casos límite:** con cero quejas iniciales la meta solo se cumple si el mes
+  final también tiene cero; de cero a una queja no se cumple.
+- **Ejemplos:**
+  1. Enero `3`, abril `1` → `meta cumplida: de 3 a 1 queja`.
+  2. Enero `3`, abril `2` → `meta no cumplida: de 3 a 2 quejas`.
+  3. Enero `0`, abril `0` → `meta cumplida: de 0 a 0 quejas`.
+  4. Enero `0`, abril `1` → `meta no cumplida: de 0 a 1 queja`.
+
+### `quejas` (vistas `GET /quejas` y `POST /quejas`)
+
+**Firmas internas:** `mostrar_quejas() -> str`;
+`registrar_queja() -> tuple[str, int]`.
+
+- **Recibe:** `GET` acepta `mes_inicial` y `mes_final`; `POST` recibe `fecha`,
+  `descripcion` y `csrf_token`.
+- **Devuelve:** HTML de formulario e informe; POST confirma registro o devuelve
+  error de validación.
+- **Errores:** HTTP 400 para mes/rango inválido, token ausente o incorrecto,
+  fecha no válida o descripción vacía.
+- **Supuestos:** la fecha se presenta en ISO `AAAA-MM-DD`; se guarda la
+  descripción recortada; el formulario se protege con el token CSRF de sesión.
+- **Casos límite:** meses sin quejas cuentan como cero; febrero respeta el año
+  bisiesto; descripción vacía o con espacios no se registra.
+- **Ejemplos:**
+  1. Enero `3`, abril `1` en GET → HTML con `meta cumplida: de 3 a 1 queja`.
+  2. Enero `3`, abril `2` en GET → HTML con `meta no cumplida: de 3 a 2 quejas`.
+  3. POST con fecha `2026-02-30` → HTTP 400, ninguna fila insertada.
+
 ### `_renderizar_venta`
 
 **Firma:**
@@ -354,8 +430,7 @@ entrada del formulario y todavía debe implementarse con pruebas primero.
   es `127.0.0.1`.
 - Los datos y la hoja de estilos Pico.css 2.1.1 permanecen locales; no se
   requieren peticiones a terceros para consultar la aplicación.
-- HU-07 (comparar mensualmente quejas por errores) es opcional y queda fuera de
-  estas rutas. La tabla `quejas` de la sección 2 solo se implementará si se
-  aprueba esa fase.
+- HU-07 compara únicamente los meses inicial y final seleccionados; no calcula
+  una serie histórica ni clasifica la causa de cada queja.
 - Fuera de alcance: ventas por Internet, cuentas o autenticación de usuarios,
   despliegue en un servidor remoto y administración/alta de productos.
