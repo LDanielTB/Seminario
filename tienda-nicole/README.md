@@ -145,4 +145,4 @@ La bitácora [bitacora_ia.md](./bitacora_ia.md) registra el uso de IA, las decis
 ## Autor y licencia
 
 - **Autor:** Luis Daniel Tovar Beltran
-- **Licencia:** [pendiente]---------------------------------
+- **Licencia:** MIT

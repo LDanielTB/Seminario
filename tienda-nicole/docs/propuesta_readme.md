@@ -154,4 +154,4 @@ decisiones tomadas y las verificaciones realizadas durante el desarrollo.
 ## 8. Autor y licencia
 
 - **Autor:** Luis Daniel Tovar Beltran
-- **Licencia:** [pendiente]
+- **Licencia:** MIT

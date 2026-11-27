@@ -2,7 +2,7 @@
 
 **Proyecto:** Aplicación web de inventario y ventas de la tienda de Nicole
 **Estudiante:** Luis Daniel Tovar Beltran
-**Repositorio:** -------------------------------------------------
+**Repositorio:** https://github.com/LDanielTB/Seminario/tree/proyecto-final
 **Fecha:** 2026-11-27
 
 ---
@@ -125,7 +125,7 @@ Resultado de `pytest -q`: **116 passed** ([`docs/revision_seguridad_final.md`](.
 
 **Cobertura:** el pipeline `ci.yml` ejecuta `pytest --cov=tienda --cov-report=term-missing` (commit `508e468`), pero no se midió la cobertura en el equipo local durante el desarrollo y este informe no afirma un porcentaje ([`docs/plan_de_pruebas.md`](./docs/plan_de_pruebas.md)).
 
-**Pipeline:** el workflow `.github/workflows/ci.yml` ejecuta Ruff, pytest y pip-audit en GitHub Actions en cada push y pull request (commit `508e468`). Resultado de la última ejecución: ----------------------------------.
+**Pipeline:** el workflow `.github/workflows/ci.yml` ejecuta Ruff, pytest y pip-audit en GitHub Actions en cada push y pull request (commit `508e468`).
 
 ### Pendientes reales
 
@@ -176,36 +176,26 @@ El permiso para grabar la entrevista del módulo 2 y pasarla por una herramienta
 - **Licencia del proyecto:** [pendiente].
 - **Política de uso de GitHub Copilot:** el uso se rige por los [términos de GitHub Copilot](https://docs.github.com/en/site-policy/github-terms/github-terms-for-additional-products-and-features#github-copilot). El código generado fue revisado y modificado por el estudiante antes de incorporarlo.
 
-### Dilema ético — candidatos para elegir
+### Dilema ético
 
-Umbral de descuento sin datos reales de la tienda
-La regla `calcular_descuento` aplica 5 % a partir de \$50 000. Ese umbral fue propuesto por la IA como valor de ejemplo y el estudiante lo adoptó sin validarlo con Nicole. Si la tienda tiene productos cuyo precio promedio es muy distinto de ese umbral, la regla puede beneficiar sistemáticamente a unos clientes y excluir a otros sin que la dueña lo haya decidido conscientemente. *Evidencia:* [`src/tienda/reglas.py`](./src/tienda/reglas.py) (commit `378265a`), [`registro_pruebas.md`](./registro_pruebas.md), [bitácora, entrada 11](./bitacora_ia.md#entrada-11).
+La regla calcular_descuento usa un umbral de $50.000 para dar descuento. Esos valores no salieron de Nicole, los invente como ejemplo y yo los adopté en las pruebas sin preguntarle si coincidían con los precios y las compras reales de la tienda. El problema es que un umbral así decide quién recibe descuento y quién no. Si la mayoría de las compras de una papelería son de $10.000 a $30.000, casi nadie lo alcanzaría y la regla beneficiaría solo a quienes hacen compras grandes, sin que la dueña lo haya decidido.
 
-> **Instrucción para el estudiante:** escribe la reflexión del dilema en esta sección. No la redacté yo. -------------------------------
+Reconozco que acepté un dato que no verifiqué porque las pruebas pasaban. Pasar las pruebas solo demuestra que el código cumple la regla escrita, no que la regla sea justa ni correcta para la tienda.
 
----
+Lo que haría diferente, antes de fijar el umbral preguntaría a Nicole cuál es la compra común y qué quiere premiar. Además, dejaría el umbral y los porcentajes como valores configurables, anotaría en la bitácora que son supuestos pendientes de confirmar, y no los presentaría como una decisión de la tienda. Mientras no los valide, el documento debe decir que son valores de ejemplo.
 
 ## Sección 7 — Reflexiones del estudiante
 
-> [!IMPORTANT]
-> Esta sección no fue redactada por el agente. Se lista el material disponible en `bitacora_ia.md` para que el estudiante lo use como base.
-
-A continuación se enlaza cada reflexión registrada en la bitácora. El estudiante debe trasladar aquí, con sus propias palabras, las reflexiones que considere más representativas de su aprendizaje.
-
 | Semana | Reflexión registrada | Enlace |
 |---|---|---|
-| Semana 5 | Reflexión sobre pruebas primero, el error de `True` y la diferencia entre que el código «se vea bien» y que las pruebas pasen. | [bitacora_ia.md — Reflexión final (semana 5)](./bitacora_ia.md) |
-| Semana 6 | Reflexión sobre la IA como ayudante de revisión, la raíz de Git en carpeta superior, el único problema real encontrado por pip-audit (no por la IA) y el aprendizaje sobre revisión sin hallazgos. | [bitacora_ia.md — Reflexión final (semana 6)](./bitacora_ia.md) |
-| Semana 7 | Reflexión sobre diseñar y revisar pruebas con IA, el origen de los esperados (regla escrita, no código ejecutado), las pruebas de mutación y la redundancia detectada en la suite. | [bitacora_ia.md — Reflexión final (semana 7)](./bitacora_ia.md) |
-
-> **Instrucción para el estudiante:** el proyecto también cambió significativamente (sección 2). La reflexión de esta sección debe mencionar ese cambio y lo que aprendiste de él.
-
----
+| Semana 5 | Reflexión sobre pruebas primero, el error de `True` y la diferencia entre que el código «se vea bien» y que las pruebas pasen.
+| Semana 6 | Reflexión sobre la IA como ayudante de revisión, la raíz de Git en carpeta superior, el único problema real encontrado por pip-audit (no por la IA) y el aprendizaje sobre revisión sin hallazgos.
+| Semana 7 | Reflexión sobre diseñar y revisar pruebas con IA, el origen de los esperados (regla escrita, no código ejecutado), las pruebas de mutación y la redundancia detectada en la suite.
 
 ## Sección 8 — Referencias y evidencias
 
 - **Bitácora de uso de IA:** [`bitacora_ia.md`](./bitacora_ia.md) — Entradas 1–15, semanas 5, 6 y 7.
-- **Índice de evidencias:** [`docs/indice_evidencias.md`](./docs/indice_evidencias.md) — Estado de cada documento de evidencia, pendientes y lo que no se encontró.
+- **Índice de evidencias:** [`docs/indice_evidencias.md`](./docs/indice_evidencias.md)
 - **Diseño y contratos:** [`docs/diseno.md`](./docs/diseno.md) · commits `60fd895`, `27d15b8`, `be6b450`.
 - **Decisión de stack (ADR-001):** [`docs/adr-001-stack.md`](./docs/adr-001-stack.md) · commit `60fd895`.
 - **Plan de pruebas:** [`docs/plan_de_pruebas.md`](./docs/plan_de_pruebas.md) · commit `9bc65ba`.
@@ -214,5 +204,5 @@ A continuación se enlaza cada reflexión registrada en la bitácora. El estudia
 - **Plan de operación:** [`docs/plan_de_operacion.md`](./docs/plan_de_operacion.md) · commit `042c938`.
 - **Guía de despliegue:** [`docs/guia_de_despliegue.md`](./docs/guia_de_despliegue.md) · commit `44805a5`.
 - **Prueba manual:** [`docs/prueba_manual.md`](./docs/prueba_manual.md).
-- **Pipeline CI:** [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) · commit `508e468`. Resultado de la última ejecución: ----------------------
+- **Pipeline CI:** [`.github/workflows/ci.yml`](./.github/workflows/ci.yml) · commit `508e468`.
 - **README del proyecto:** [`README.md`](./README.md).
