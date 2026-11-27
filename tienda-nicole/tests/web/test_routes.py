@@ -64,6 +64,7 @@ def test_get_venta_muestra_el_formulario_y_los_productos(
 )
 def test_post_venta_valida_muestra_y_guarda_el_restante(
     cliente_web,
+    token_csrf,
     agregar_producto,
     ruta_db,
     nombre: str,
@@ -76,7 +77,11 @@ def test_post_venta_valida_muestra_y_guarda_el_restante(
 
     respuesta = cliente_web.post(
         "/venta",
-        data={"producto": nombre, "cantidad": cantidad},
+        data={
+            "producto": nombre,
+            "cantidad": cantidad,
+            "csrf_token": token_csrf,
+        },
     )
 
     assert respuesta.status_code == 200
@@ -112,6 +117,7 @@ def test_post_venta_valida_muestra_y_guarda_el_restante(
 )
 def test_post_venta_rechazada_muestra_motivo_y_no_cambia_stock(
     cliente_web,
+    token_csrf,
     agregar_producto,
     ruta_db,
     producto: str,
@@ -124,7 +130,11 @@ def test_post_venta_rechazada_muestra_motivo_y_no_cambia_stock(
 
     respuesta = cliente_web.post(
         "/venta",
-        data={"producto": producto, "cantidad": cantidad},
+        data={
+            "producto": producto,
+            "cantidad": cantidad,
+            "csrf_token": token_csrf,
+        },
     )
 
     assert respuesta.status_code == status_code

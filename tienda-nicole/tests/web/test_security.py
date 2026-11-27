@@ -22,6 +22,7 @@ from flask import Flask
 )
 def test_nombres_legitimos_se_tratan_como_datos(
     cliente_web,
+    token_csrf,
     agregar_producto,
     ruta_db,
     nombre: str,
@@ -36,7 +37,11 @@ def test_nombres_legitimos_se_tratan_como_datos(
 
     respuesta = cliente_web.post(
         "/venta",
-        data={"producto": nombre, "cantidad": cantidad},
+        data={
+            "producto": nombre,
+            "cantidad": cantidad,
+            "csrf_token": token_csrf,
+        },
     )
 
     assert respuesta.status_code == 200
@@ -57,6 +62,7 @@ def test_nombres_legitimos_se_tratan_como_datos(
 )
 def test_nombre_con_inyeccion_sql_no_rompe_la_tabla(
     cliente_web,
+    token_csrf,
     agregar_producto,
     ruta_db,
     nombre: str,
@@ -68,7 +74,11 @@ def test_nombre_con_inyeccion_sql_no_rompe_la_tabla(
 
     respuesta = cliente_web.post(
         "/venta",
-        data={"producto": nombre, "cantidad": "1"},
+        data={
+            "producto": nombre,
+            "cantidad": "1",
+            "csrf_token": token_csrf,
+        },
     )
 
     assert respuesta.status_code == 404

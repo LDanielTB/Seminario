@@ -35,6 +35,14 @@ def cliente_web(aplicacion: Flask) -> FlaskClient:
 
 
 @pytest.fixture
+def token_csrf(cliente_web: FlaskClient) -> str:
+    """Obtiene el token que el formulario guarda en la sesión."""
+    cliente_web.get("/venta")
+    with cliente_web.session_transaction() as sesion:
+        return str(sesion["csrf_token"])
+
+
+@pytest.fixture
 def agregar_producto(ruta_db: Path) -> Callable[[str, int], None]:
     """Inserta productos en la base temporal usando parámetros SQL."""
 
