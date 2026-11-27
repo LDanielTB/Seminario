@@ -68,6 +68,7 @@ def rango_mes(mes: str) -> tuple[date, date]:
 
     Raises:
         ValueError: Si el mes no existe o no tiene formato válido.
+            También si el límite exclusivo excede el año admitido por date.
     """
     if (
         len(mes) != 7
@@ -84,13 +85,13 @@ def rango_mes(mes: str) -> tuple[date, date]:
         anio = int(mes[:4])
         numero_mes = int(mes[5:])
         inicio = date(anio, numero_mes, 1)
+        if numero_mes == 12:
+            fin_exclusivo = date(anio + 1, 1, 1)
+        else:
+            fin_exclusivo = date(anio, numero_mes + 1, 1)
     except ValueError:
         raise ValueError(_ERROR_MES_INVALIDO) from None
 
-    if numero_mes == 12:
-        fin_exclusivo = date(anio + 1, 1, 1)
-    else:
-        fin_exclusivo = date(anio, numero_mes + 1, 1)
     return inicio, fin_exclusivo
 
 

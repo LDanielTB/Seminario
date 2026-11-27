@@ -382,14 +382,18 @@ Los contratos de esta sección describen el comportamiento esperado. La función
 
 - **Recibe:** mes calendario `AAAA-MM`.
 - **Devuelve:** inicio incluido y primer día del mes siguiente excluido.
-- **Errores:** `ValueError("mes inválido")` si el formato o el mes son inválidos.
+- **Errores:** `ValueError("mes inválido")` si el formato o el mes son inválidos,
+  o si no se puede representar el límite exclusivo del siguiente mes con
+  `datetime.date`.
 - **Supuestos:** el conteo se hace en fechas calendario, no en zona horaria.
 - **Casos límite:** diciembre avanza al siguiente año; febrero depende del año;
-  el año cero no es válido.
+  el año cero no es válido; `"9999-12"` se rechaza porque su límite exclusivo
+  requeriría el año 10000.
 - **Ejemplos:**
   1. `"2026-01"` → `(date(2026, 1, 1), date(2026, 2, 1))`.
   2. `"2024-02"` → `(date(2024, 2, 1), date(2024, 3, 1))`.
   3. `"2026-13"` → `ValueError("mes inválido")`.
+  4. `"9999-12"` → `ValueError("mes inválido")`.
 
 ### `comparar_quejas`
 
