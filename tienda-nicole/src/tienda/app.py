@@ -49,6 +49,9 @@ def _resolver_ruta_db(ruta_db: str | Path | None) -> Path:
 
     Returns:
         Path: Ruta absoluta al archivo SQLite.
+
+    Raises:
+        TypeError: Si la ruta entregada no puede convertirse en Path.
     """
     if ruta_db is None:
         valor_ruta = os.environ.get("TIENDA_DB")
@@ -63,8 +66,14 @@ def _resolver_ruta_db(ruta_db: str | Path | None) -> Path:
 def _crear_app_secret_key() -> str:
     """Obtiene el secreto de Flask o genera uno aleatorio para esta ejecución.
 
+    Args:
+        None.
+
     Returns:
         str: Clave de sesión leída del entorno o generada con secrets.
+
+    Raises:
+        OSError: Si el sistema operativo no puede proporcionar aleatoriedad.
     """
     secret_key = os.environ.get("SECRET_KEY")
     if secret_key:
@@ -80,8 +89,14 @@ def _crear_app_secret_key() -> str:
 def _obtener_token_csrf() -> str:
     """Obtiene el token CSRF de la sesión o crea uno aleatorio.
 
+    Args:
+        None.
+
     Returns:
         str: Token asociado a la sesión actual.
+
+    Raises:
+        RuntimeError: Si se llama fuera de un contexto de solicitud Flask.
     """
     token = session.get(_CSRF_SESSION_KEY)
     if not isinstance(token, str):
@@ -95,6 +110,9 @@ def _validar_token_csrf() -> bool:
 
     Returns:
         bool: True si ambos tokens son cadenas iguales en tiempo constante.
+
+    Raises:
+        RuntimeError: Si se llama fuera de un contexto de solicitud Flask.
     """
     token_sesion = session.get(_CSRF_SESSION_KEY)
     token_formulario = request.form.get(_CSRF_FORM_KEY, "")
@@ -134,6 +152,10 @@ def create_app(ruta_db: str | Path | None = None) -> Flask:
 
     Returns:
         Flask: Aplicación configurada para ejecutarse en localhost.
+
+    Raises:
+        OSError: Si no se puede crear el directorio de la base de datos.
+        sqlite3.Error: Si no se puede inicializar la base de datos.
     """
     app = Flask(
         __name__,
@@ -146,7 +168,17 @@ def create_app(ruta_db: str | Path | None = None) -> Flask:
 
     @app.get("/")
     def inventario() -> str:
-        """Muestra el inventario y el estado de cada producto."""
+        """Muestra el inventario y el estado de cada producto.
+
+        Args:
+            None.
+
+        Returns:
+            str: Página HTML con productos, stock y clasificación.
+
+        Raises:
+            sqlite3.Error: Si falla la lectura del inventario.
+        """
         productos = [
             {
                 "nombre": nombre,
@@ -159,7 +191,18 @@ def create_app(ruta_db: str | Path | None = None) -> Flask:
 
     @app.get("/venta")
     def formulario_venta() -> str:
-        """Muestra el formulario y crea el token CSRF de la sesión."""
+        """Muestra el formulario y crea el token CSRF de la sesión.
+
+        Args:
+            None.
+
+        Returns:
+            str: Página HTML con el formulario y productos disponibles.
+
+        Raises:
+            sqlite3.Error: Si falla la lectura de productos.
+            RuntimeError: Si no hay un contexto de solicitud para la sesión.
+        """
         return render_template(
             "venta.html",
             productos=listar_productos(app.config["DATABASE_PATH"]),
@@ -171,7 +214,17 @@ def create_app(ruta_db: str | Path | None = None) -> Flask:
 
     @app.post("/venta")
     def registrar_venta() -> tuple[str, int]:
-        """Valida y registra la venta enviada desde el formulario."""
+        """Valida y registra la venta enviada desde el formulario.
+
+        Args:
+            None. Lee producto, cantidad y token CSRF del formulario.
+
+        Returns:
+            tuple[str, int]: HTML del resultado y estado HTTP.
+
+        Raises:
+            sqlite3.Error: Si falla la transacción de venta.
+        """
         if not _validar_token_csrf():
             return _renderizar_venta(
                 app,
@@ -216,7 +269,17 @@ def create_app(ruta_db: str | Path | None = None) -> Flask:
 
     @app.get("/quejas")
     def mostrar_quejas() -> tuple[str, int]:
-        """Muestra el formulario y, si se indicó, el informe mensual."""
+        """Muestra el formulario y, si se indicó, el informe mensual.
+
+        Args:
+            None. Lee los meses inicial y final de la consulta.
+
+        Returns:
+            tuple[str, int]: HTML del formulario/informe y estado HTTP.
+
+        Raises:
+            sqlite3.Error: Si falla la consulta mensual.
+        """
         mes_inicial = request.args.get("mes_inicial", "")
         mes_final = request.args.get("mes_final", "")
         if not mes_inicial and not mes_final:
@@ -265,7 +328,17 @@ def create_app(ruta_db: str | Path | None = None) -> Flask:
 
     @app.post("/quejas")
     def registrar_queja() -> tuple[str, int]:
-        """Valida y guarda una queja enviada desde el formulario."""
+        """Valida y guarda una queja enviada desde el formulario.
+
+        Args:
+            None. Lee fecha, descripción y token CSRF del formulario.
+
+        Returns:
+            tuple[str, int]: HTML del resultado y estado HTTP.
+
+        Raises:
+            sqlite3.Error: Si falla la inserción de la queja.
+        """
         if not _validar_token_csrf():
             return _renderizar_quejas(
                 app,
@@ -320,6 +393,10 @@ def _renderizar_venta(
 
     Returns:
         str: HTML renderizado para la página de venta.
+
+    Raises:
+        sqlite3.Error: Si falla la lectura de productos.
+        jinja2.TemplateError: Si falla el renderizado de la plantilla.
     """
     return render_template(
         "venta.html",
@@ -352,6 +429,9 @@ def _renderizar_quejas(
 
     Returns:
         str: HTML renderizado para la página de quejas.
+
+    Raises:
+        jinja2.TemplateError: Si falla el renderizado de la plantilla.
     """
     return render_template(
         "quejas.html",

@@ -31,8 +31,14 @@ _PRODUCTOS_DEMO = (
 def _resolver_ruta_db() -> Path:
     """Obtiene la ruta de base configurada o el valor local predeterminado.
 
+    Args:
+        None.
+
     Returns:
         Path: Ruta absoluta al archivo SQLite del proyecto.
+
+    Raises:
+        RuntimeError: Si no se puede expandir la ruta de usuario configurada.
     """
     valor_ruta = os.environ.get("TIENDA_DB")
     ruta = Path(valor_ruta) if valor_ruta else _DB_DEFAULT_RELATIVE_PATH
@@ -41,7 +47,18 @@ def _resolver_ruta_db() -> Path:
 
 
 def main() -> None:
-    """Inicializa la base y carga los productos ficticios de demostración."""
+    """Inicializa la base y carga los productos ficticios de demostración.
+
+    Args:
+        None.
+
+    Returns:
+        None.
+
+    Raises:
+        OSError: Si no se puede crear el directorio de datos.
+        sqlite3.Error: Si falla la inicialización o carga de los productos.
+    """
     sys.path.insert(0, str(_PROJECT_ROOT / "src"))
     from tienda.db import inicializar_db
 

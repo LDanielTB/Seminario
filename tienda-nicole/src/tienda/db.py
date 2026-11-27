@@ -46,6 +46,10 @@ def _conectar(ruta_db: str | Path) -> sqlite3.Connection:
 
     Returns:
         sqlite3.Connection: Conexión abierta a la base de datos.
+
+    Raises:
+        OSError: Si no se puede crear el directorio de la base.
+        sqlite3.Error: Si SQLite no puede abrir el archivo.
     """
     ruta = Path(ruta_db).expanduser()
     ruta.parent.mkdir(parents=True, exist_ok=True)
@@ -60,6 +64,10 @@ def inicializar_db(ruta_db: str | Path) -> None:
 
     Returns:
         None.
+
+    Raises:
+        OSError: Si no se puede crear la ruta de la base.
+        sqlite3.Error: Si no se pueden crear las tablas.
     """
     with closing(_conectar(ruta_db)) as conexion, conexion:
         conexion.execute(_SQL_CREAR_PRODUCTOS)
@@ -74,6 +82,9 @@ def listar_productos(ruta_db: str | Path) -> list[tuple[str, int]]:
 
     Returns:
         list[tuple[str, int]]: Pares de nombre y unidades disponibles.
+
+    Raises:
+        sqlite3.Error: Si falla la consulta de productos.
     """
     with closing(_conectar(ruta_db)) as conexion:
         filas = conexion.execute(_SQL_LISTAR_PRODUCTOS).fetchall()
