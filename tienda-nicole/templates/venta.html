@@ -1,15 +1,11 @@
 {% extends "base.html" %}
+{% from "_macros.html" import mostrar_mensajes %}
 
 {% block title %}Registrar venta | Tienda de Nicole{% endblock %}
 
 {% block content %}
   <h1>Registrar venta</h1>
-  {% if mensaje %}
-    <p role="status">{{ mensaje }}</p>
-  {% endif %}
-  {% if error %}
-    <p role="alert">{{ error }}</p>
-  {% endif %}
+  {{ mostrar_mensajes(mensaje, error) }}
   <form method="post" action="{{ url_for('registrar_venta') }}">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
 

@@ -1,0 +1,8 @@
+{% macro mostrar_mensajes(mensaje, error) %}
+  {% if mensaje %}
+    <p role="status">{{ mensaje }}</p>
+  {% endif %}
+  {% if error %}
+    <p role="alert">{{ error }}</p>
+  {% endif %}
+{% endmacro %}

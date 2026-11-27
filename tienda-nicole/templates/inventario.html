@@ -1,9 +1,61 @@
 {% extends "base.html" %}
+{% from "_macros.html" import mostrar_mensajes %}
 
 {% block title %}Inventario | Tienda de Nicole{% endblock %}
 
 {% block content %}
+  <style>
+    .acciones-stock {
+      display: inline-flex;
+      gap: 0.35rem;
+      align-items: center;
+      margin-bottom: 0;
+    }
+    .acciones-eliminar {
+      display: inline-block;
+      margin-bottom: 0;
+      margin-left: 0.35rem;
+    }
+    .input-cantidad-compacta {
+      width: 4.5rem;
+      margin-bottom: 0;
+      padding: 0.25rem 0.4rem;
+    }
+    .btn-compacto {
+      width: auto;
+      margin-bottom: 0;
+      padding: 0.25rem 0.6rem;
+    }
+  </style>
   <h1>Existencias</h1>
+  {{ mostrar_mensajes(mensaje, error) }}
+
+  <section aria-label="Agregar producto">
+    <h2>Agregar producto</h2>
+    <form method="post" action="{{ url_for('agregar_producto') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <div class="grid">
+        <label for="nombre">
+          Producto
+          <input id="nombre" name="nombre" type="text" required>
+        </label>
+        <label for="stock">
+          Stock inicial
+          <input
+            id="stock"
+            name="stock"
+            type="number"
+            min="0"
+            step="1"
+            value="0"
+            required
+          >
+        </label>
+      </div>
+      <button type="submit">Agregar producto</button>
+    </form>
+  </section>
+
   {% if productos %}
     <figure>
       <table>
@@ -12,6 +64,7 @@
             <th scope="col">Producto</th>
             <th scope="col">Stock</th>
             <th scope="col">Estado</th>
+            <th scope="col">Acciones</th>
           </tr>
         </thead>
         <tbody>
@@ -20,6 +73,52 @@
               <th scope="row">{{ producto.nombre }}</th>
               <td>{{ producto.stock }}</td>
               <td>{{ producto.estado }}</td>
+              <td>
+                <form
+                  method="post"
+                  action="{{ url_for('ajustar_stock') }}"
+                  class="acciones-stock"
+                >
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="producto" value="{{ producto.nombre }}">
+                  <input
+                    name="cantidad"
+                    type="number"
+                    min="1"
+                    step="1"
+                    value="1"
+                    aria-label="Cantidad para {{ producto.nombre }}"
+                    class="input-cantidad-compacta"
+                    required
+                  >
+                  <button
+                    type="submit"
+                    name="accion"
+                    value="aumentar"
+                    title="Aumentar stock"
+                    class="btn-compacto"
+                  >+</button>
+                  <button
+                    type="submit"
+                    name="accion"
+                    value="disminuir"
+                    title="Disminuir stock"
+                    class="secondary btn-compacto"
+                  >-</button>
+                </form>
+                <form
+                  method="post"
+                  action="{{ url_for('eliminar_producto') }}"
+                  class="acciones-eliminar"
+                >
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="producto" value="{{ producto.nombre }}">
+                  <button
+                    type="submit"
+                    class="contrast outline btn-compacto"
+                  >Eliminar</button>
+                </form>
+              </td>
             </tr>
           {% endfor %}
         </tbody>

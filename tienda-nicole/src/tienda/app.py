@@ -9,7 +9,10 @@ from pathlib import Path
 from flask import Flask, render_template, request, session
 
 from tienda.db import (
+    agregar_producto_db,
+    ajustar_stock_db,
     contar_quejas_periodo,
+    eliminar_producto_db,
     inicializar_db,
     listar_productos,
     registrar_queja_db,
@@ -34,6 +37,12 @@ _ERROR_CANTIDAD_INVALIDA = "cantidad inválida"
 _ERROR_CSRF_INVALIDO = "token CSRF inválido"
 _ERROR_MES_INVALIDO = "mes inválido"
 _ERROR_PRODUCTO_NO_ENCONTRADO = "producto no encontrado"
+_ERROR_STOCK_INVALIDO = "stock inválido"
+_ERROR_ACCION_INVALIDA = "acción inválida"
+_ERROR_FECHA_INVALIDA = "fecha inválida"
+_ERROR_DESCRIPCION_INVALIDA = "descripción inválida"
+_ACCION_AUMENTAR = "aumentar"
+_ACCION_DISMINUIR = "disminuir"
 _MENSAJE_QUEJA_REGISTRADA = "Queja registrada."
 _DIGITOS_ASCII = frozenset("0123456789")
 
@@ -143,6 +152,29 @@ def parsear_cantidad(cantidad_texto: str) -> int:
     return int(cantidad_texto)
 
 
+def _calcular_delta_stock(accion: str, cantidad_texto: str) -> int:
+    """Convierte acción y cantidad de formulario en un delta entero válido.
+
+    Args:
+        accion (str): Acción solicitada (``"aumentar"`` o ``"disminuir"``).
+        cantidad_texto (str): Texto recibido en el campo ``cantidad``.
+
+    Returns:
+        int: Delta positivo o negativo distinto de cero.
+
+    Raises:
+        ValueError: Si la cantidad o la acción son inválidas.
+    """
+    cantidad = parsear_cantidad(cantidad_texto)
+    if cantidad <= 0:
+        raise ValueError(_ERROR_CANTIDAD_INVALIDA)
+    if accion == _ACCION_AUMENTAR:
+        return cantidad
+    if accion == _ACCION_DISMINUIR:
+        return -cantidad
+    raise ValueError(_ERROR_ACCION_INVALIDA)
+
+
 def create_app(ruta_db: str | Path | None = None) -> Flask:
     """Crea la aplicación web y prepara la base de datos local.
 
@@ -166,6 +198,17 @@ def create_app(ruta_db: str | Path | None = None) -> Flask:
     app.config["DATABASE_PATH"] = str(_resolver_ruta_db(ruta_db))
     inicializar_db(app.config["DATABASE_PATH"])
 
+    _registrar_rutas_inventario(app)
+    _registrar_rutas_productos(app)
+    _registrar_rutas_ventas(app)
+    _registrar_rutas_quejas(app)
+
+    return app
+
+
+def _registrar_rutas_inventario(app: Flask) -> None:
+    """Registra la ruta de consulta de inventario en la aplicación."""
+
     @app.get("/")
     def inventario() -> str:
         """Muestra el inventario y el estado de cada producto.
@@ -179,15 +222,135 @@ def create_app(ruta_db: str | Path | None = None) -> Flask:
         Raises:
             sqlite3.Error: Si falla la lectura del inventario.
         """
-        productos = [
-            {
-                "nombre": nombre,
-                "stock": stock,
-                "estado": estado_stock(stock, STOCK_MINIMO),
-            }
-            for nombre, stock in listar_productos(app.config["DATABASE_PATH"])
-        ]
-        return render_template("inventario.html", productos=productos)
+        return _renderizar_inventario(app)
+
+
+def _registrar_rutas_productos(app: Flask) -> None:
+    """Registra las rutas de alta, ajuste de stock y eliminación de productos."""
+
+    @app.post("/productos")
+    def agregar_producto() -> tuple[str, int]:
+        """Agrega un producto nuevo al inventario desde el formulario.
+
+        Args:
+            None. Lee nombre, stock y token CSRF del formulario.
+
+        Returns:
+            tuple[str, int]: HTML del inventario y estado HTTP.
+
+        Raises:
+            sqlite3.Error: Si falla la inserción en la base de datos.
+        """
+        if not _validar_token_csrf():
+            return _renderizar_inventario(
+                app,
+                error=_ERROR_CSRF_INVALIDO,
+            ), HTTPStatus.BAD_REQUEST
+
+        nombre = request.form.get("nombre", "").strip()
+        try:
+            stock = parsear_cantidad(request.form.get("stock", ""))
+        except ValueError:
+            return _renderizar_inventario(
+                app,
+                error=_ERROR_STOCK_INVALIDO,
+            ), HTTPStatus.BAD_REQUEST
+
+        try:
+            agregar_producto_db(app.config["DATABASE_PATH"], nombre, stock)
+        except ValueError as error:
+            return _renderizar_inventario(
+                app,
+                error=str(error),
+            ), HTTPStatus.BAD_REQUEST
+
+        return _renderizar_inventario(
+            app,
+            mensaje=f"Producto agregado: {nombre} ({stock} unidades).",
+        ), HTTPStatus.OK
+
+    @app.post("/productos/stock")
+    def ajustar_stock() -> tuple[str, int]:
+        """Aumenta o disminuye el stock de un producto existente.
+
+        Args:
+            None. Lee producto, cantidad, acción y token CSRF del formulario.
+
+        Returns:
+            tuple[str, int]: HTML del inventario y estado HTTP.
+
+        Raises:
+            sqlite3.Error: Si falla la actualización del stock.
+        """
+        if not _validar_token_csrf():
+            return _renderizar_inventario(
+                app,
+                error=_ERROR_CSRF_INVALIDO,
+            ), HTTPStatus.BAD_REQUEST
+
+        producto = request.form.get("producto", "")
+        accion = request.form.get("accion", "")
+        cantidad_texto = request.form.get("cantidad", "")
+
+        try:
+            delta = _calcular_delta_stock(accion, cantidad_texto)
+            nuevo_stock = ajustar_stock_db(
+                app.config["DATABASE_PATH"],
+                producto,
+                delta,
+            )
+        except ValueError as error:
+            return _renderizar_inventario(
+                app,
+                error=str(error),
+            ), HTTPStatus.BAD_REQUEST
+        except KeyError:
+            return _renderizar_inventario(
+                app,
+                error=_ERROR_PRODUCTO_NO_ENCONTRADO,
+            ), HTTPStatus.NOT_FOUND
+
+        return _renderizar_inventario(
+            app,
+            mensaje=f"Stock actualizado para {producto}: {nuevo_stock}.",
+        ), HTTPStatus.OK
+
+    @app.post("/productos/eliminar")
+    def eliminar_producto() -> tuple[str, int]:
+        """Elimina un producto del inventario.
+
+        Args:
+            None. Lee producto y token CSRF del formulario.
+
+        Returns:
+            tuple[str, int]: HTML del inventario y estado HTTP.
+
+        Raises:
+            sqlite3.Error: Si falla la eliminación en la base de datos.
+        """
+        if not _validar_token_csrf():
+            return _renderizar_inventario(
+                app,
+                error=_ERROR_CSRF_INVALIDO,
+            ), HTTPStatus.BAD_REQUEST
+
+        producto = request.form.get("producto", "")
+        try:
+            eliminar_producto_db(app.config["DATABASE_PATH"], producto)
+        except KeyError:
+            return _renderizar_inventario(
+                app,
+                error=_ERROR_PRODUCTO_NO_ENCONTRADO,
+            ), HTTPStatus.NOT_FOUND
+
+        return _renderizar_inventario(
+            app,
+            mensaje=f"Producto eliminado: {producto}.",
+        ), HTTPStatus.OK
+
+
+def _registrar_rutas_ventas(app: Flask) -> None:
+    """Registra las rutas de consulta de formulario y registro de ventas."""
 
     @app.get("/venta")
     def formulario_venta() -> str:
@@ -266,6 +429,10 @@ def create_app(ruta_db: str | Path | None = None) -> Flask:
             mensaje=f"Venta registrada. Stock restante: {stock_restante}.",
             producto_seleccionado=producto,
         ), HTTPStatus.OK
+
+
+def _registrar_rutas_quejas(app: Flask) -> None:
+    """Registra las rutas de consulta mensual y registro de quejas."""
 
     @app.get("/quejas")
     def mostrar_quejas() -> tuple[str, int]:
@@ -350,7 +517,7 @@ def create_app(ruta_db: str | Path | None = None) -> Flask:
         except ValueError:
             return _renderizar_quejas(
                 app,
-                error="fecha inválida",
+                error=_ERROR_FECHA_INVALIDA,
             ), HTTPStatus.BAD_REQUEST
 
         try:
@@ -360,7 +527,7 @@ def create_app(ruta_db: str | Path | None = None) -> Flask:
         except ValueError:
             return _renderizar_quejas(
                 app,
-                error="descripción inválida",
+                error=_ERROR_DESCRIPCION_INVALIDA,
             ), HTTPStatus.BAD_REQUEST
 
         registrar_queja_db(
@@ -373,7 +540,42 @@ def create_app(ruta_db: str | Path | None = None) -> Flask:
             mensaje=_MENSAJE_QUEJA_REGISTRADA,
         ), HTTPStatus.OK
 
-    return app
+
+def _renderizar_inventario(
+    app: Flask,
+    *,
+    mensaje: str | None = None,
+    error: str | None = None,
+) -> str:
+    """Renderiza el inventario y los controles de gestión de productos.
+
+    Args:
+        app (Flask): Aplicación que contiene la ruta de base de datos.
+        mensaje (str | None): Mensaje de éxito opcional.
+        error (str | None): Mensaje de error opcional.
+
+    Returns:
+        str: HTML renderizado para la página de inventario.
+
+    Raises:
+        sqlite3.Error: Si falla la lectura de productos.
+        jinja2.TemplateError: Si falla el renderizado de la plantilla.
+    """
+    productos = [
+        {
+            "nombre": nombre,
+            "stock": stock,
+            "estado": estado_stock(stock, STOCK_MINIMO),
+        }
+        for nombre, stock in listar_productos(app.config["DATABASE_PATH"])
+    ]
+    return render_template(
+        "inventario.html",
+        productos=productos,
+        csrf_token=_obtener_token_csrf(),
+        mensaje=mensaje,
+        error=error,
+    )
 
 
 def _renderizar_venta(

@@ -2,7 +2,7 @@
 
 ## Qué es
 
-Proyecto local en Python para registrar una venta y descontar unidades del inventario recibido. Actualmente solo está implementada la función `registrar_venta`; no hay interfaz de usuario ni aplicación que se inicie como servicio.
+Proyecto en Python para consultar las existencias y registrar ventas desde una interfaz web. La aplicación usa Flask y SQLite.
 
 ### Funcionalidad de la semana 5
 
@@ -66,6 +66,7 @@ def registrar_venta(inventario: dict[str, int], producto: str, cantidad: int) ->
 
 - Python 3.12.
 - PowerShell para los comandos de esta guía.
+- Flask para la aplicación web; SQLite y Jinja2 vienen con Python y Flask, respectivamente.
 
 ## Instalación
 
@@ -78,14 +79,25 @@ python -m venv .venv
 
 ## Ejecución
 
-No existe un comando para iniciar una aplicación: actualmente el proyecto solo ofrece la función `registrar_venta`. Para invocarla desde PowerShell, establece la ruta del código y ejecuta una llamada de ejemplo:
+Desde la carpeta `tienda-nicole`, puedes usar los valores predeterminados y arrancar la aplicación:
 
 ```powershell
 $env:PYTHONPATH = "src"
-.\.venv\Scripts\python.exe -c "from tienda.ventas import registrar_venta; inventario = {'Cuaderno': 10}; print(registrar_venta(inventario, 'Cuaderno', 4)); print(inventario)"
+.\.venv\Scripts\python.exe -m tienda.app
 ```
 
-La salida muestra el stock restante (`6`) y el inventario actualizado (`{'Cuaderno': 6}`).
+El servidor escucha solo en `127.0.0.1:5000`. Abre `http://127.0.0.1:5000/` para consultar el inventario o `http://127.0.0.1:5000/venta` para registrar una venta. Las existencias se guardan en `instance/tienda.db`; la carpeta se crea al iniciar la aplicación.
+
+Una base nueva empieza sin productos; esta interfaz no incluye una ruta para dar de alta productos.
+
+`DATABASE_PATH` permite elegir otra ruta. `SECRET_KEY` se lee del entorno para configurar Flask. No se carga automáticamente un archivo `.env`; `.env.example` documenta las variables y puedes establecerlas en PowerShell:
+
+```powershell
+$env:DATABASE_PATH = "instance\tienda.db"
+$env:SECRET_KEY = (.\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_hex(32))")
+```
+
+El mínimo de existencias para clasificar el estado está fijado en 5 como supuesto pendiente de validar con el negocio.
 
 ## Pruebas
 
@@ -102,12 +114,24 @@ tienda-nicole/
 ├── src/
 │   └── tienda/
 │       ├── __init__.py
+│       ├── app.py
+│       ├── db.py
+│       ├── templates/
+│       │   ├── base.html
+│       │   ├── inventario.html
+│       │   └── venta.html
+│       ├── reglas.py
 │       └── ventas.py
 ├── tests/
-│   └── test_ventas.py
+│   ├── conftest.py
+│   ├── test_app.py
+│   ├── test_reglas.py
+│   ├── test_ventas.py
+│   └── test_ventas_casos.py
 ├── .env.example
 ├── .gitignore
 ├── bitacora_ia.md
+├── instance/             # Base local ignorada por Git
 ├── pyproject.toml
 ├── pytest.ini
 ├── README.md
@@ -121,4 +145,4 @@ La bitácora [bitacora_ia.md](./bitacora_ia.md) registra el uso de IA, las decis
 ## Autor y licencia
 
 - **Autor:** Luis Daniel Tovar Beltran
-- **Licencia:** [pendiente]
+- **Licencia:** [pendiente]---------------------------------
