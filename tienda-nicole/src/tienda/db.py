@@ -2,6 +2,7 @@
 
 import sqlite3
 from contextlib import closing
+from datetime import date
 from pathlib import Path
 
 from tienda.ventas import registrar_venta
@@ -12,6 +13,13 @@ CREATE TABLE IF NOT EXISTS productos (
     stock INTEGER NOT NULL CHECK (stock >= 0)
 )
 """
+_SQL_CREAR_QUEJAS = """
+CREATE TABLE IF NOT EXISTS quejas (
+    id INTEGER PRIMARY KEY,
+    fecha TEXT NOT NULL,
+    descripcion TEXT NOT NULL CHECK (length(trim(descripcion)) > 0)
+)
+"""
 _SQL_LISTAR_PRODUCTOS = """
 SELECT nombre, stock
 FROM productos
@@ -19,6 +27,15 @@ ORDER BY nombre COLLATE NOCASE
 """
 _SQL_OBTENER_STOCK = "SELECT stock FROM productos WHERE nombre = ?"
 _SQL_ACTUALIZAR_STOCK = "UPDATE productos SET stock = ? WHERE nombre = ?"
+_SQL_INSERTAR_QUEJA = """
+INSERT INTO quejas (fecha, descripcion)
+VALUES (?, ?)
+"""
+_SQL_CONTAR_QUEJAS_PERIODO = """
+SELECT COUNT(*)
+FROM quejas
+WHERE fecha >= ? AND fecha < ?
+"""
 
 
 def _conectar(ruta_db: str | Path) -> sqlite3.Connection:
@@ -46,6 +63,7 @@ def inicializar_db(ruta_db: str | Path) -> None:
     """
     with closing(_conectar(ruta_db)) as conexion, conexion:
         conexion.execute(_SQL_CREAR_PRODUCTOS)
+        conexion.execute(_SQL_CREAR_QUEJAS)
 
 
 def listar_productos(ruta_db: str | Path) -> list[tuple[str, int]]:
@@ -94,3 +112,55 @@ def registrar_venta_db(
             (stock_restante, producto),
         )
     return stock_restante
+
+
+def registrar_queja_db(
+    ruta_db: str | Path,
+    fecha: str,
+    descripcion: str,
+) -> int:
+    """Guarda una queja con fecha y descripción.
+
+    Args:
+        ruta_db (str | Path): Ruta del archivo SQLite.
+        fecha (str): Fecha de calendario en formato ISO ``AAAA-MM-DD``.
+        descripcion (str): Descripción no vacía, validada por la presentación.
+
+    Returns:
+        int: Identificador de la queja insertada.
+
+    Raises:
+        sqlite3.Error: Si ocurre un error al guardar la queja.
+    """
+    with closing(_conectar(ruta_db)) as conexion, conexion:
+        cursor = conexion.execute(
+            _SQL_INSERTAR_QUEJA,
+            (fecha, descripcion),
+        )
+        return int(cursor.lastrowid)
+
+
+def contar_quejas_periodo(
+    ruta_db: str | Path,
+    fecha_inicio: date,
+    fecha_fin_exclusiva: date,
+) -> int:
+    """Cuenta quejas en un intervalo de fechas semiabierto.
+
+    Args:
+        ruta_db (str | Path): Ruta del archivo SQLite.
+        fecha_inicio (date): Primer día incluido en el periodo.
+        fecha_fin_exclusiva (date): Primer día no incluido en el periodo.
+
+    Returns:
+        int: Número de quejas registradas dentro del intervalo.
+
+    Raises:
+        sqlite3.Error: Si ocurre un error al consultar la base.
+    """
+    with closing(_conectar(ruta_db)) as conexion:
+        fila = conexion.execute(
+            _SQL_CONTAR_QUEJAS_PERIODO,
+            (fecha_inicio.isoformat(), fecha_fin_exclusiva.isoformat()),
+        ).fetchone()
+    return int(fila[0])

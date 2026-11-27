@@ -4,9 +4,9 @@
 
 | Capa | Archivos y módulos | Responsabilidad |
 |---|---|---|
-| Presentación | `src/tienda/app.py`; `src/tienda/templates/base.html`, `inventario.html` y `venta.html` | Rutas Flask, lectura del formulario, mensajes HTTP y renderizado de HTML con Jinja2. Pico.css da estilo a las páginas. |
-| Lógica de negocio | `src/tienda/ventas.py`; `src/tienda/reglas.py` | `registrar_venta` valida cantidad, producto y stock y calcula el stock restante. `estado_stock` clasifica las existencias. `calcular_descuento` conserva su contrato existente, aunque no se usa en estas rutas. |
-| Datos | `src/tienda/db.py`; SQLite | Crear la tabla, listar productos y actualizar una venta bajo una transacción. Las consultas reciben sus valores mediante parámetros SQL. |
+| Presentación | `src/tienda/app.py`; `templates/base.html`, `inventario.html`, `venta.html` y `quejas.html`; `static/css/pico.min.css` | Rutas Flask, lectura de formularios, mensajes HTTP y renderizado HTML con Jinja2. Pico.css local da estilo a las páginas. |
+| Lógica de negocio | `src/tienda/ventas.py`; `src/tienda/reglas.py`; `src/tienda/quejas.py` | `registrar_venta` valida cantidad, producto y stock y calcula el stock restante. `estado_stock` clasifica las existencias. `quejas.py` valida fechas/descripciones y compara los conteos de meses. `calcular_descuento` conserva su contrato existente, aunque no se usa en estas rutas. |
+| Datos | `src/tienda/db.py`; SQLite | Crear las tablas, listar productos, actualizar una venta bajo una transacción, registrar quejas y contar las quejas de un intervalo. Las consultas reciben sus valores mediante parámetros SQL. |
 
 La capa de presentación llama a la capa de datos; la capa de datos reutiliza
 `registrar_venta` en lugar de duplicar sus reglas. No se modifica la firma ni el
@@ -85,8 +85,7 @@ resultante a la función existente de ventas.
 ## 5. Contratos de funciones nuevas
 
 Los contratos de esta sección describen el comportamiento esperado. La función
-`parsear_cantidad` es propuesta para centralizar la validación léxica de la
-entrada del formulario y todavía debe implementarse con pruebas primero.
+`parsear_cantidad` centraliza la validación léxica de la entrada del formulario.
 
 ### `create_app`
 
@@ -95,7 +94,7 @@ entrada del formulario y todavía debe implementarse con pruebas primero.
 - **Recibe:** ruta opcional del archivo SQLite. Si no se entrega, usa
   `TIENDA_DB`; si no está definida, usa `data/tienda.db` bajo la carpeta del
   proyecto.
-- **Devuelve:** aplicación Flask lista, con la tabla `productos` inicializada.
+- **Devuelve:** aplicación Flask lista, con las tablas de datos inicializadas.
 - **Errores:** propaga errores de sistema de archivos o `sqlite3.Error` si no se
   puede crear o abrir la base.
 - **Supuestos:** `SECRET_KEY` se obtiene del entorno; si falta, se genera una
@@ -185,7 +184,8 @@ entrada del formulario y todavía debe implementarse con pruebas primero.
 **Firma:** `inicializar_db(ruta_db: str | Path) -> None`
 
 - **Recibe:** ruta de la base local.
-- **Devuelve:** `None`; deja creada la tabla `productos` si faltaba.
+- **Devuelve:** `None`; deja creadas las tablas `productos` y `quejas` si
+  faltaban.
 - **Errores:** propaga errores del sistema de archivos y `sqlite3.Error`.
 - **Supuestos:** usa el esquema de productos definido en la sección 2; no carga
   productos de ejemplo ni reemplaza datos existentes.
@@ -233,7 +233,7 @@ entrada del formulario y todavía debe implementarse con pruebas primero.
   3. Stock `8`, producto `"Arroz"`, cantidad `9` →
      `ValueError("stock insuficiente")`; conserva `8`.
 
-### `parsear_cantidad` (propuesta)
+### `parsear_cantidad`
 
 **Firma:** `parsear_cantidad(cantidad_texto: str) -> int`
 
@@ -324,23 +324,72 @@ entrada del formulario y todavía debe implementarse con pruebas primero.
   3. `("2026-02-01", "O'Río")` → descripción almacenada literalmente, sin
      alterar la consulta SQL.
 
-### `contar_quejas_mes`
+### `contar_quejas_periodo`
 
-**Firma:** `contar_quejas_mes(ruta_db: str | Path, mes: str) -> int`
+**Firma:**
+`contar_quejas_periodo(ruta_db: str | Path, fecha_inicio: date, fecha_fin_exclusiva: date) -> int`
 
-- **Recibe:** ruta SQLite y mes calendario en formato `AAAA-MM`.
-- **Devuelve:** número de quejas cuya fecha cae dentro de ese mes.
-- **Errores:** `ValueError` si el mes no existe o no tiene formato válido;
-  propaga `sqlite3.Error` si falla la consulta.
+- **Recibe:** ruta SQLite, primer día incluido y primer día excluido del rango.
+- **Devuelve:** número de quejas con fecha dentro del intervalo.
+- **Errores:** propaga `sqlite3.Error` si falla la consulta.
 - **Supuestos:** las fechas guardadas son fechas ISO válidas; el conteo usa
-  inicio del mes incluido y comienzo del mes siguiente excluido.
-- **Casos límite:** mes sin registros devuelve `0`; diciembre incluye sus días
-  hasta el 31 sin contar enero siguiente; el día final del mes se incluye.
+  `fecha_inicio` incluido y `fecha_fin_exclusiva` excluido; quien llama obtiene
+  los límites con `rango_mes`.
+- **Casos límite:** intervalo vacío devuelve `0`; el último día del mes se
+  incluye porque el límite es el primer día del mes siguiente.
 - **Ejemplos:**
-  1. Tres filas en enero de 2026 → `contar_quejas_mes(..., "2026-01")` devuelve
-     `3`.
-  2. Ninguna fila en abril → devuelve `0`.
-  3. Una fila el 30 de abril y otra el 1 de mayo → abril devuelve `1`.
+  1. Tres filas entre el 1 y el 31 de enero → devuelve `3`.
+  2. Ninguna fila entre el 1 de abril y el 1 de mayo → devuelve `0`.
+  3. Una fila el 30 de abril y otra el 1 de mayo → el rango de abril devuelve
+     `1`.
+
+### `validar_fecha_queja`
+
+**Firma:** `validar_fecha_queja(fecha_texto: str) -> str`
+
+- **Recibe:** texto de fecha `AAAA-MM-DD`.
+- **Devuelve:** representación ISO normalizada de una fecha calendario real.
+- **Errores:** `ValueError("fecha inválida")` si el formato o la fecha no son
+  válidos.
+- **Supuestos:** acepta solo dígitos ASCII y guiones en las posiciones ISO.
+- **Casos límite:** valida días reales según el mes y año bisiesto; no acepta
+  fecha vacía ni formatos alternativos.
+- **Ejemplos:**
+  1. `"2026-01-15"` → `"2026-01-15"`.
+  2. `"2024-02-29"` → `"2024-02-29"`.
+  3. `"2026-02-30"` → `ValueError("fecha inválida")`.
+
+### `validar_descripcion_queja`
+
+**Firma:** `validar_descripcion_queja(descripcion: str) -> str`
+
+- **Recibe:** texto libre del formulario.
+- **Devuelve:** descripción sin espacios al principio ni al final.
+- **Errores:** `ValueError("descripción inválida")` si queda vacía después de
+  recortarla.
+- **Supuestos:** el texto no se interpreta como SQL ni como HTML; SQL usa
+  parámetros y Jinja2 realiza escape HTML.
+- **Casos límite:** espacios solamente se rechazan; apóstrofos y texto con
+  caracteres especiales se conservan.
+- **Ejemplos:**
+  1. `"Faltaban hojas"` → `"Faltaban hojas"`.
+  2. `"  La caja estaba cerrada  "` → `"La caja estaba cerrada"`.
+  3. `"   "` → `ValueError("descripción inválida")`.
+
+### `rango_mes`
+
+**Firma:** `rango_mes(mes: str) -> tuple[date, date]`
+
+- **Recibe:** mes calendario `AAAA-MM`.
+- **Devuelve:** inicio incluido y primer día del mes siguiente excluido.
+- **Errores:** `ValueError("mes inválido")` si el formato o el mes son inválidos.
+- **Supuestos:** el conteo se hace en fechas calendario, no en zona horaria.
+- **Casos límite:** diciembre avanza al siguiente año; febrero depende del año;
+  el año cero no es válido.
+- **Ejemplos:**
+  1. `"2026-01"` → `(date(2026, 1, 1), date(2026, 2, 1))`.
+  2. `"2024-02"` → `(date(2024, 2, 1), date(2024, 3, 1))`.
+  3. `"2026-13"` → `ValueError("mes inválido")`.
 
 ### `comparar_quejas`
 
@@ -366,7 +415,7 @@ entrada del formulario y todavía debe implementarse con pruebas primero.
 
 ### `quejas` (vistas `GET /quejas` y `POST /quejas`)
 
-**Firmas internas:** `mostrar_quejas() -> str`;
+**Firmas internas:** `mostrar_quejas() -> tuple[str, int]`;
 `registrar_queja() -> tuple[str, int]`.
 
 - **Recibe:** `GET` acepta `mes_inicial` y `mes_final`; `POST` recibe `fecha`,
@@ -383,6 +432,22 @@ entrada del formulario y todavía debe implementarse con pruebas primero.
   1. Enero `3`, abril `1` en GET → HTML con `meta cumplida: de 3 a 1 queja`.
   2. Enero `3`, abril `2` en GET → HTML con `meta no cumplida: de 3 a 2 quejas`.
   3. POST con fecha `2026-02-30` → HTTP 400, ninguna fila insertada.
+
+### `_renderizar_quejas`
+
+**Firma:**
+`_renderizar_quejas(app: Flask, *, mensaje: str | None = None, error: str | None = None, informe: str | None = None, mes_inicial: str = "", mes_final: str = "") -> str`
+
+- **Recibe:** aplicación, mensaje/error/informe opcionales y meses seleccionados.
+- **Devuelve:** HTML de registro y comparación mensual, con token CSRF de sesión.
+- **Errores:** propaga errores de contexto de Flask o de plantilla.
+- **Supuestos:** Jinja2 escapa los valores que presenta.
+- **Casos límite:** admite mostrar solo el formulario, una confirmación o un
+  error de validación.
+- **Ejemplos:**
+  1. Sin parámetros → HTML con formulario de quejas y de meses.
+  2. `informe="meta cumplida: de 3 a 1 queja"` → HTML con esa comparación.
+  3. `error="fecha inválida"` → HTML con el error y formulario disponible.
 
 ### `_renderizar_venta`
 
@@ -431,6 +496,8 @@ entrada del formulario y todavía debe implementarse con pruebas primero.
 - Los datos y la hoja de estilos Pico.css 2.1.1 permanecen locales; no se
   requieren peticiones a terceros para consultar la aplicación.
 - HU-07 compara únicamente los meses inicial y final seleccionados; no calcula
-  una serie histórica ni clasifica la causa de cada queja.
+  una serie histórica ni clasifica la causa de cada queja. Con cero quejas en
+  el mes inicial, la meta se cumple solo si el mes final también tiene cero;
+  pasar de cero a una o más quejas no la cumple.
 - Fuera de alcance: ventas por Internet, cuentas o autenticación de usuarios,
   despliegue en un servidor remoto y administración/alta de productos.

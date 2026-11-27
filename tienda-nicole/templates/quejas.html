@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}Quejas | Tienda de Nicole{% endblock %}
+
+{% block content %}
+  <h1>Registrar queja</h1>
+  {% if mensaje %}
+    <p role="status">{{ mensaje }}</p>
+  {% endif %}
+  {% if error %}
+    <p role="alert">{{ error }}</p>
+  {% endif %}
+  <form method="post" action="{{ url_for('registrar_queja') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+    <label for="fecha">Fecha</label>
+    <input id="fecha" name="fecha" type="date" required>
+
+    <label for="descripcion">Descripción</label>
+    <textarea id="descripcion" name="descripcion" required></textarea>
+
+    <button type="submit">Registrar queja</button>
+  </form>
+
+  <h2>Comparar quejas por mes</h2>
+  <form method="get" action="{{ url_for('mostrar_quejas') }}">
+    <label for="mes-inicial">Mes inicial</label>
+    <input
+      id="mes-inicial"
+      name="mes_inicial"
+      type="month"
+      value="{{ mes_inicial }}"
+      required
+    >
+
+    <label for="mes-final">Mes final</label>
+    <input
+      id="mes-final"
+      name="mes_final"
+      type="month"
+      value="{{ mes_final }}"
+      required
+    >
+    <button type="submit">Generar informe</button>
+  </form>
+
+  {% if informe %}
+    <p role="status">{{ informe }}</p>
+  {% endif %}
+{% endblock %}

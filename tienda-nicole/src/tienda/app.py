@@ -8,7 +8,19 @@ from pathlib import Path
 
 from flask import Flask, render_template, request, session
 
-from tienda.db import inicializar_db, listar_productos, registrar_venta_db
+from tienda.db import (
+    contar_quejas_periodo,
+    inicializar_db,
+    listar_productos,
+    registrar_queja_db,
+    registrar_venta_db,
+)
+from tienda.quejas import (
+    comparar_quejas,
+    rango_mes,
+    validar_descripcion_queja,
+    validar_fecha_queja,
+)
 from tienda.reglas import estado_stock
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -20,7 +32,9 @@ _CSRF_SESSION_KEY = "csrf_token"
 _CSRF_FORM_KEY = "csrf_token"
 _ERROR_CANTIDAD_INVALIDA = "cantidad inválida"
 _ERROR_CSRF_INVALIDO = "token CSRF inválido"
+_ERROR_MES_INVALIDO = "mes inválido"
 _ERROR_PRODUCTO_NO_ENCONTRADO = "producto no encontrado"
+_MENSAJE_QUEJA_REGISTRADA = "Queja registrada."
 _DIGITOS_ASCII = frozenset("0123456789")
 
 # Supuesto pendiente de validar con el negocio: el mínimo es de cinco unidades.
@@ -191,6 +205,98 @@ def create_app(ruta_db: str | Path | None = None) -> Flask:
             producto_seleccionado=producto,
         ), HTTPStatus.OK
 
+    @app.get("/quejas")
+    def mostrar_quejas() -> tuple[str, int]:
+        """Muestra el formulario y, si se indicó, el informe mensual."""
+        mes_inicial = request.args.get("mes_inicial", "")
+        mes_final = request.args.get("mes_final", "")
+        if not mes_inicial and not mes_final:
+            return _renderizar_quejas(app), HTTPStatus.OK
+        if not mes_inicial or not mes_final:
+            return _renderizar_quejas(
+                app,
+                error=_ERROR_MES_INVALIDO,
+                mes_inicial=mes_inicial,
+                mes_final=mes_final,
+            ), HTTPStatus.BAD_REQUEST
+
+        try:
+            inicio_inicial, fin_inicial = rango_mes(mes_inicial)
+            inicio_final, fin_final = rango_mes(mes_final)
+            cantidad_inicial = contar_quejas_periodo(
+                app.config["DATABASE_PATH"],
+                inicio_inicial,
+                fin_inicial,
+            )
+            cantidad_final = contar_quejas_periodo(
+                app.config["DATABASE_PATH"],
+                inicio_final,
+                fin_final,
+            )
+            informe = comparar_quejas(
+                mes_inicial,
+                cantidad_inicial,
+                mes_final,
+                cantidad_final,
+            )
+        except ValueError:
+            return _renderizar_quejas(
+                app,
+                error=_ERROR_MES_INVALIDO,
+                mes_inicial=mes_inicial,
+                mes_final=mes_final,
+            ), HTTPStatus.BAD_REQUEST
+
+        return _renderizar_quejas(
+            app,
+            informe=informe,
+            mes_inicial=mes_inicial,
+            mes_final=mes_final,
+        ), HTTPStatus.OK
+
+    @app.post("/quejas")
+    def registrar_queja() -> tuple[str, int]:
+        """Valida y guarda una queja enviada desde el formulario."""
+        token_sesion = session.get(_CSRF_SESSION_KEY)
+        token_formulario = request.form.get(_CSRF_FORM_KEY, "")
+        if (
+            not isinstance(token_sesion, str)
+            or not token_formulario
+            or not secrets.compare_digest(token_sesion, token_formulario)
+        ):
+            return _renderizar_quejas(
+                app,
+                error=_ERROR_CSRF_INVALIDO,
+            ), HTTPStatus.BAD_REQUEST
+
+        try:
+            fecha = validar_fecha_queja(request.form.get("fecha", ""))
+        except ValueError:
+            return _renderizar_quejas(
+                app,
+                error="fecha inválida",
+            ), HTTPStatus.BAD_REQUEST
+
+        try:
+            descripcion = validar_descripcion_queja(
+                request.form.get("descripcion", "")
+            )
+        except ValueError:
+            return _renderizar_quejas(
+                app,
+                error="descripción inválida",
+            ), HTTPStatus.BAD_REQUEST
+
+        registrar_queja_db(
+            app.config["DATABASE_PATH"],
+            fecha,
+            descripcion,
+        )
+        return _renderizar_quejas(
+            app,
+            mensaje=_MENSAJE_QUEJA_REGISTRADA,
+        ), HTTPStatus.OK
+
     return app
 
 
@@ -219,6 +325,39 @@ def _renderizar_venta(
         mensaje=mensaje,
         error=error,
         producto_seleccionado=producto_seleccionado,
+    )
+
+
+def _renderizar_quejas(
+    app: Flask,
+    *,
+    mensaje: str | None = None,
+    error: str | None = None,
+    informe: str | None = None,
+    mes_inicial: str = "",
+    mes_final: str = "",
+) -> str:
+    """Renderiza el formulario de quejas y su mensaje o informe.
+
+    Args:
+        app (Flask): Aplicación que contiene la configuración de sesión.
+        mensaje (str | None): Mensaje de éxito opcional.
+        error (str | None): Mensaje de error opcional.
+        informe (str | None): Resultado de la comparación mensual.
+        mes_inicial (str): Mes inicial seleccionado.
+        mes_final (str): Mes final seleccionado.
+
+    Returns:
+        str: HTML renderizado para la página de quejas.
+    """
+    return render_template(
+        "quejas.html",
+        csrf_token=_obtener_token_csrf(),
+        mensaje=mensaje,
+        error=error,
+        informe=informe,
+        mes_inicial=mes_inicial,
+        mes_final=mes_final,
     )
 
 
