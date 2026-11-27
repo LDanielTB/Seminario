@@ -54,7 +54,7 @@ La bitácora completa está en [`bitacora_ia.md`](./bitacora_ia.md). Las fases c
 
 ## Sección 4 — Casos en que la IA se equivocó
 
-A continuación se documentan los casos con evidencia confirmada en la bitácora. Los candidatos son los que el estudiante indicó implícitamente al registrar «Aceptada con cambios» o describir un error atrapado por las pruebas.
+A continuación se documentan los casos con evidencia confirmada en la bitácora.
 
 ### Caso A — `True` aceptado como cantidad válida
 
