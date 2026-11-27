@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+
+{% block title %}Inventario | Tienda de Nicole{% endblock %}
+
+{% block content %}
+  <h1>Existencias</h1>
+  {% if productos %}
+    <figure>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Producto</th>
+            <th scope="col">Stock</th>
+            <th scope="col">Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for producto in productos %}
+            <tr>
+              <th scope="row">{{ producto.nombre }}</th>
+              <td>{{ producto.stock }}</td>
+              <td>{{ producto.estado }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </figure>
+  {% else %}
+    <p>Aún no hay productos registrados en el inventario.</p>
+  {% endif %}
+{% endblock %}

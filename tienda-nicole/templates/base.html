@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Tienda de Nicole{% endblock %}</title>
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static', filename='css/pico.min.css') }}"
+    >
+  </head>
+  <body>
+    <header class="container">
+      <nav aria-label="Navegación principal">
+        <ul>
+          <li><strong>Tienda de Nicole</strong></li>
+        </ul>
+        <ul>
+          <li><a href="{{ url_for('inventario') }}">Inventario</a></li>
+          <li><a href="{{ url_for('formulario_venta') }}">Registrar venta</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main class="container">
+      {% block content %}{% endblock %}
+    </main>
+  </body>
+</html>
