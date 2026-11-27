@@ -90,6 +90,21 @@ def _obtener_token_csrf() -> str:
     return token
 
 
+def _validar_token_csrf() -> bool:
+    """Comprueba el token recibido contra el guardado en la sesión.
+
+    Returns:
+        bool: True si ambos tokens son cadenas iguales en tiempo constante.
+    """
+    token_sesion = session.get(_CSRF_SESSION_KEY)
+    token_formulario = request.form.get(_CSRF_FORM_KEY, "")
+    return (
+        isinstance(token_sesion, str)
+        and bool(token_formulario)
+        and secrets.compare_digest(token_sesion, token_formulario)
+    )
+
+
 def parsear_cantidad(cantidad_texto: str) -> int:
     """Convierte una cantidad de formulario que contenga solo dígitos ASCII.
 
@@ -157,13 +172,7 @@ def create_app(ruta_db: str | Path | None = None) -> Flask:
     @app.post("/venta")
     def registrar_venta() -> tuple[str, int]:
         """Valida y registra la venta enviada desde el formulario."""
-        token_sesion = session.get(_CSRF_SESSION_KEY)
-        token_formulario = request.form.get(_CSRF_FORM_KEY, "")
-        if (
-            not isinstance(token_sesion, str)
-            or not token_formulario
-            or not secrets.compare_digest(token_sesion, token_formulario)
-        ):
+        if not _validar_token_csrf():
             return _renderizar_venta(
                 app,
                 error=_ERROR_CSRF_INVALIDO,
@@ -257,13 +266,7 @@ def create_app(ruta_db: str | Path | None = None) -> Flask:
     @app.post("/quejas")
     def registrar_queja() -> tuple[str, int]:
         """Valida y guarda una queja enviada desde el formulario."""
-        token_sesion = session.get(_CSRF_SESSION_KEY)
-        token_formulario = request.form.get(_CSRF_FORM_KEY, "")
-        if (
-            not isinstance(token_sesion, str)
-            or not token_formulario
-            or not secrets.compare_digest(token_sesion, token_formulario)
-        ):
+        if not _validar_token_csrf():
             return _renderizar_quejas(
                 app,
                 error=_ERROR_CSRF_INVALIDO,
